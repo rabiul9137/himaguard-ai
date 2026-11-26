@@ -1,4 +1,5 @@
 
+import os
 import streamlit as st
 import requests
 import pandas as pd
@@ -17,7 +18,11 @@ st.set_page_config(
     layout="wide"
 )
 
-API_URL = "http://127.0.0.1:8000"
+# Local development and online deployment support
+API_URL = os.getenv(
+    "API_URL",
+    "http://127.0.0.1:8000"
+).rstrip("/")
 
 
 # ==========================================
@@ -79,8 +84,9 @@ def check_api():
     try:
         response = requests.get(
             f"{API_URL}/health",
-            timeout=3
+            timeout=5
         )
+
         return response.status_code == 200
 
     except requests.RequestException:
@@ -91,18 +97,18 @@ def get_prediction(scenario):
     response = requests.get(
         f"{API_URL}/predict",
         params={"scenario": scenario},
-        timeout=10
+        timeout=15
     )
+
     response.raise_for_status()
+
     return response.json()
 
 
 def get_saved_alerts():
-    """Retrieve permanently saved alerts from FastAPI."""
-
     response = requests.get(
         f"{API_URL}/alerts",
-        timeout=5
+        timeout=10
     )
 
     response.raise_for_status()
@@ -143,6 +149,8 @@ else:
 st.sidebar.caption(
     "Monitoring Region: Rasuwa / Bhote Koshi, Nepal"
 )
+
+st.sidebar.caption("Data Mode: SIMULATED")
 
 
 # ==========================================
@@ -191,7 +199,7 @@ if page == "Dashboard":
         if not api_online:
             st.error(
                 "FastAPI backend is offline. "
-                "Please start the backend first."
+                "Please check the backend service."
             )
 
         else:
@@ -210,9 +218,7 @@ if page == "Dashboard":
                         "risk_level": assessment["risk_level"]
                     })
 
-                    st.success(
-                        "Risk assessment completed!"
-                    )
+                    st.success("Risk assessment completed!")
 
             except requests.RequestException as error:
                 st.error(f"API Request Failed: {error}")
@@ -230,17 +236,13 @@ if page == "Dashboard":
         result = st.session_state.latest_result
 
         sensor_data = result["sensor_data"]
-
         assessment = result["risk_assessment"]
-
         alert = result.get("alert", {})
 
         sensors = sensor_data["sensors"]
 
         score = assessment["risk_score"]
-
         risk_level = assessment["risk_level"]
-
         component_scores = assessment["component_scores"]
 
 
@@ -261,27 +263,23 @@ if page == "Dashboard":
         )
 
         if alert_status == "CRITICAL_ALERT":
-
             st.error(
                 f"🚨 CRITICAL ALERT\n\n{alert_message}",
                 icon="🚨"
             )
 
         elif alert_status == "HIGH_ALERT":
-
             st.warning(
                 f"⚠️ HIGH RISK ALERT\n\n{alert_message}",
                 icon="⚠️"
             )
 
         elif alert_status == "MODERATE_ALERT":
-
             st.info(
                 f"MODERATE RISK NOTICE\n\n{alert_message}"
             )
 
         elif alert_status == "LOW_RISK":
-
             st.success(
                 f"LOW RISK\n\n{alert_message}"
             )
@@ -332,7 +330,6 @@ if page == "Dashboard":
                 fig,
                 use_container_width=True
             )
-
 
         with col2:
 
@@ -467,7 +464,7 @@ if page == "Dashboard":
 
 
         # ==================================
-        # DETAILS
+        # RISK DETAILS
         # ==================================
 
         st.divider()
@@ -600,13 +597,11 @@ elif page == "Risk Analytics":
                 )
 
         except requests.RequestException as error:
-
             st.error(
                 f"Could not retrieve saved alerts: {error}"
             )
 
         except (ValueError, TypeError) as error:
-
             st.error(
                 f"Invalid alert history response: {error}"
             )
